@@ -14,3 +14,13 @@ map("v", "<", "<gv")
 map("v", ">", ">gv")
 
 map("n", "<leader>d", vim.diagnostic.open_float)
+
+map("n", "]q", "<cmd>cnext<cr>zz")
+map("n", "[q", "<cmd>cprev<cr>zz")
+map("n", "<leader>c", "<cmd>copen<cr>")
+
+map("n", "-", "<cmd>Oil<cr>")
+
+map("n", "<leader>i", function()
+	vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = 0 }), { bufnr = 0 })
+end)
