@@ -26,8 +26,9 @@ o.updatetime = 250
 o.confirm = true
 
 o.expandtab = true
-o.shiftwidth = 4
-o.tabstop = 4
+o.shiftwidth = 2
+o.tabstop = 2
+vim.g.markdown_recommended_style = 0
 
 o.clipboard = "unnamedplus"
 o.completeopt = "menu,menuone,noselect"
@@ -37,4 +38,6 @@ o.foldexpr = "v:lua.vim.treesitter.foldexpr()"
 o.foldtext = ""
 o.foldlevelstart = 99
 
-o.statusline = " %f %m%r%=%{&filetype}  %l:%c "
+o.statusline = " %f %m%r%="
+	.. (vim.diagnostic.status and "%{%v:lua.vim.diagnostic.status()%}  " or "")
+	.. "%{&filetype}  %l:%c "

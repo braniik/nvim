@@ -1,0 +1,19 @@
+{
+  "inline math": { "prefix": "mk", "body": "\\$${1}\\$$0" },
+  "display math": { "prefix": "dm", "body": ["\\$\\$", "${1}", "\\$\\$", "$0"] },
+  "fraction": { "prefix": "frac", "body": "\\\\frac{${1}}{${2}}$0" },
+  "square root": { "prefix": "sqrt", "body": "\\\\sqrt{${1}}$0" },
+  "sum": { "prefix": "sum", "body": "\\\\sum_{${1:i=1}}^{${2:n}} $0" },
+  "integral": { "prefix": "int", "body": "\\\\int_{${1:a}}^{${2:b}} ${3} \\\\,d${4:x}$0" },
+  "limit": { "prefix": "lim", "body": "\\\\lim_{${1:x} \\\\to ${2:\\\\infty}} $0" },
+  "vector": { "prefix": "vec", "body": "\\\\vec{${1}}$0" },
+  "matrix": { "prefix": "pmat", "body": ["\\\\begin{pmatrix}", "\t${1}", "\\\\end{pmatrix}$0"] },
+  "aligned equations": {
+    "prefix": "ali",
+    "body": ["\\$\\$", "\\\\begin{aligned}", "\t${1} &= ${2} \\\\\\\\", "\\\\end{aligned}", "\\$\\$", "$0"]
+  },
+  "cases": {
+    "prefix": "cases",
+    "body": ["\\\\begin{cases}", "\t${1} & \\\\text{if } ${2} \\\\\\\\", "\t${3} & \\\\text{otherwise}", "\\\\end{cases}$0"]
+  }
+}

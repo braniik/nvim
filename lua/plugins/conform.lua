@@ -1,6 +1,16 @@
+local prettier = { "prettierd", "prettier", stop_after_first = true }
+
+local function should_format(bufnr)
+	if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
+		return false
+	end
+	local path = vim.api.nvim_buf_get_name(bufnr)
+	return not (path:find("/node_modules/") or path:find("/build/"))
+end
+
 return {
 	"stevearc/conform.nvim",
-	event = "BufWritePre",
+	event = { "BufWritePre", "InsertLeave" },
 	cmd = { "ConformInfo" },
 	keys = {
 		{
@@ -13,29 +23,25 @@ return {
 		},
 	},
 	opts = {
-		-- Goal: byte-identical output to JetBrains IDEs.
 		formatters_by_ft = {
 			c = { "clang_format" },
 			cpp = { "clang_format" },
 			objc = { "clang_format" },
-
-			kotlin = { lsp_format = "prefer" },
-
+			kotlin = { "ktlint", lsp_format = "fallback" },
 			java = { lsp_format = "prefer" },
-
-			javascript = { "prettierd", "prettier", stop_after_first = true },
-			javascriptreact = { "prettierd", "prettier", stop_after_first = true },
-			typescript = { "prettierd", "prettier", stop_after_first = true },
-			typescriptreact = { "prettierd", "prettier", stop_after_first = true },
-			json = { "prettierd", "prettier", stop_after_first = true },
-			jsonc = { "prettierd", "prettier", stop_after_first = true },
-			yaml = { "prettierd", "prettier", stop_after_first = true },
-			html = { "prettierd", "prettier", stop_after_first = true },
-			css = { "prettierd", "prettier", stop_after_first = true },
-			markdown = { "prettierd", "prettier", stop_after_first = true },
-
+			javascript = prettier,
+			javascriptreact = prettier,
+			typescript = prettier,
+			typescriptreact = prettier,
+			json = prettier,
+			jsonc = prettier,
+			yaml = prettier,
+			html = prettier,
+			css = prettier,
+			scss = prettier,
+			markdown = prettier,
+			toml = { "taplo" },
 			python = { "ruff_organize_imports", "ruff_format" },
-
 			lua = { "stylua" },
 			sh = { "shfmt" },
 			bash = { "shfmt" },
@@ -44,25 +50,20 @@ return {
 		default_format_opts = { lsp_format = "fallback" },
 
 		format_on_save = function(bufnr)
-			if vim.g.disable_autoformat or vim.b[bufnr].disable_autoformat then
-				return
+			if should_format(bufnr) then
+				local slow = vim.bo[bufnr].filetype == "kotlin"
+				return { timeout_ms = slow and 4000 or 1500, lsp_format = "fallback" }
 			end
-			local path = vim.api.nvim_buf_get_name(bufnr)
-			if path:find("/node_modules/") or path:find("/build/") then
-				return
-			end
-			return { timeout_ms = 1500, lsp_format = "fallback" }
 		end,
 
 		formatters = {
-			shfmt = { prepend_args = { "-i", "4", "-ci" } },
+			ktlint = { append_args = { "--stdin-path", "$FILENAME" } },
 		},
 	},
 	config = function(_, opts)
-		require("conform").setup(opts)
+		local conform = require("conform")
+		conform.setup(opts)
 
-		-- :FormatToggle      this buffer
-		-- :FormatToggle!     globally
 		vim.api.nvim_create_user_command("FormatToggle", function(args)
 			if args.bang then
 				vim.g.disable_autoformat = not vim.g.disable_autoformat
@@ -71,7 +72,20 @@ return {
 				vim.b.disable_autoformat = not vim.b.disable_autoformat
 				vim.notify("autoformat for this buffer " .. (vim.b.disable_autoformat and "off" or "on"))
 			end
-		end, { bang = true, desc = "Toggle format-on-save" })
+		end, { bang = true, desc = "Toggle autoformat (insert-leave and save)" })
+
+		vim.api.nvim_create_autocmd("InsertLeave", {
+			group = vim.api.nvim_create_augroup("conform_live", { clear = true }),
+			callback = function(ev)
+				local bo = vim.bo[ev.buf]
+				if bo.buftype ~= "" or not bo.modified or not bo.modifiable then
+					return
+				end
+				if should_format(ev.buf) then
+					conform.format({ bufnr = ev.buf, async = true, quiet = true })
+				end
+			end,
+		})
 
 		vim.api.nvim_create_autocmd("BufWritePre", {
 			pattern = { "*.asm", "*.s", "*.S", "*.inc", "*.nasm" },

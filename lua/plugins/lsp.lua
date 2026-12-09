@@ -57,8 +57,7 @@ return {
 			},
 		})
 
-		local function java_style()
-			local root = vim.fs.root(0, { ".idea", ".git", "pom.xml", "build.gradle", "build.gradle.kts" })
+		local function java_style(root)
 			local candidates = {}
 			if root then
 				table.insert(candidates, vim.fs.joinpath(root, ".idea", "eclipse-formatter.xml"))
@@ -80,17 +79,22 @@ return {
 					inlayHints = { parameterNames = { enabled = "literals" } },
 					format = {
 						enabled = true,
+						onType = { enabled = true },
 						settings = {
-							url = java_style(),
 							profile = "IntelliJ",
 						},
 					},
 				},
 			},
+			before_init = function(params, config)
+				config.settings.java.format.settings.url = java_style(config.root_dir)
+				params.initializationOptions = params.initializationOptions or {}
+				params.initializationOptions.settings = config.settings
+			end,
 		})
 
 		vim.lsp.config("kotlin_lsp", {
-			single_file_support = false,
+			workspace_required = true,
 		})
 
 		vim.lsp.config("pyright", {
@@ -101,19 +105,29 @@ return {
 		})
 
 		local servers = {
-			clangd = "clangd",
-			asm_lsp = "asm-lsp",
-			pyright = "pyright-langserver",
-			ruff = "ruff",
-			lua_ls = "lua-language-server",
+			"clangd",
+			"asm_lsp",
+			"pyright",
+			"ruff",
+			"lua_ls",
+			"ts_ls",
+			"jdtls",
+			"kotlin_lsp",
+			"marksman",
+			"yamlls",
+			"taplo",
+			"lemminx",
+		}
+		local fn_cmd_bins = {
 			ts_ls = "typescript-language-server",
 			jdtls = "jdtls",
-			kotlin_lsp = "kotlin-ls",
-			marksman = "marksman",
+			yamlls = "yaml-language-server",
 		}
 
 		local missing = {}
-		for server, bin in pairs(servers) do
+		for _, server in ipairs(servers) do
+			local cmd = (vim.lsp.config[server] or {}).cmd
+			local bin = type(cmd) == "table" and cmd[1] or fn_cmd_bins[server] or server
 			if vim.fn.executable(bin) == 1 then
 				vim.lsp.enable(server)
 			else
@@ -129,8 +143,6 @@ return {
 				vim.notify("not on $PATH:\n  " .. table.concat(missing, "\n  "))
 			end
 		end, { desc = "List configured servers that aren't installed" })
-
-		------------------------------------------------------------------
 
 		vim.diagnostic.config({
 			virtual_text = { spacing = 2, prefix = "*" },
@@ -149,8 +161,14 @@ return {
 					vim.lsp.inlay_hint.enable(true, { bufnr = ev.buf })
 				end
 
+				local on_type = { clangd = true, jdtls = true }
+				if on_type[client.name] and client:supports_method("textDocument/onTypeFormatting") then
+					vim.lsp.on_type_formatting.enable(true, { client_id = client.id })
+				end
+
 				if client:supports_method("textDocument/documentHighlight") then
 					local group = vim.api.nvim_create_augroup("lsp_highlight", { clear = false })
+					vim.api.nvim_clear_autocmds({ group = group, buffer = ev.buf })
 					vim.api.nvim_create_autocmd({ "CursorHold" }, {
 						group = group,
 						buffer = ev.buf,
